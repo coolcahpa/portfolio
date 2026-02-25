@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RESTEZ ANIMATION | High-End Post-Production</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-gold: #d4af37;
+            --accent-indigo: #6366f1;
+            --accent-rose: #fb7185;
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --bg-deep: #08080a;
+            --adobe-red: #FA0F00;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-deep);
+            color: #ffffff;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .adobe-bold { font-weight: 800; letter-spacing: -0.04em; }
+        .adobe-black { font-weight: 900; letter-spacing: -0.06em; }
+
+        /* Background Layers */
+        .mesh-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -20;
+            background: 
+                radial-gradient(circle at 0% 0%, rgba(99, 102, 241, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 100% 100%, rgba(251, 113, 133, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.04) 0%, transparent 50%);
+            filter: blur(80px);
+        }
+
+        #particle-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: -10;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: 5000;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Timeline Styles */
+        .timeline-viewport {
+            perspective: 2500px;
+            height: 100vh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            overflow: hidden;
+        }
+
+        .timeline-container {
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateY(-12deg) rotateX(8deg);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding-left: 50vw;
+            will-change: transform;
+        }
+
+        .track {
+            height: 90px;
+            background: rgba(255, 255, 255, 0.015);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 4px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            min-width: 18000px;
+        }
+
+        .track-label {
+            position: absolute;
+            left: -160px;
+            color: rgba(255,255,255,0.25);
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+        }
+
+        .clip {
+            position: absolute;
+            height: 80%;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            border: 1px solid var(--glass-border);
+            backdrop-filter: blur(5px);
+            overflow: hidden;
+        }
+
+        .clip:hover {
+            transform: scale(1.08) translateZ(80px);
+            z-index: 100;
+            border-color: white;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+
+        .long-form-clip { background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(139, 92, 246, 0.05)); }
+        .shorts-clip { background: linear-gradient(135deg, rgba(251, 113, 133, 0.2), rgba(244, 63, 94, 0.05)); }
+        .extras-clip { background: linear-gradient(135deg, rgba(212, 175, 55, 0.2), rgba(180, 83, 9, 0.05)); }
+
+        .playhead {
+            position: absolute;
+            top: 0; left: 50%;
+            width: 2px; height: 100%;
+            background: white;
+            z-index: 200;
+            pointer-events: none;
+            box-shadow: 0 0 20px rgba(255,255,255,0.4);
+        }
+
+        /* Hall of Fame */
+        .fame-viewport { perspective: 2000px; padding: 100px 0; overflow: hidden; }
+        .fame-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+        }
+
+        .fame-card {
+            position: relative;
+            aspect-ratio: 9/16;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .fame-card:hover { border-color: var(--accent-gold); box-shadow: 0 0 40px rgba(212, 175, 55, 0.2); }
+
+        .fame-card video { width: 100%; height: 100%; object-fit: cover; opacity: 0.6; transition: opacity 0.5s ease; }
+        .fame-card:hover video { opacity: 1; }
+
+        .fame-content {
+            position: absolute; bottom: 0; left: 0; width: 100%; padding: 24px;
+            background: linear-gradient(to top, rgba(0,0,0,0.85), transparent);
+            transform: translateZ(20px);
+        }
+
+        .view-count {
+            display: inline-block;
+            background: linear-gradient(135deg, #d4af37, #fdfc47);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900; font-size: 22px; margin-bottom: 4px; letter-spacing: -0.04em;
+        }
+
+        #video-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.96); z-index: 6000; display: none;
+            align-items: center; justify-content: center; backdrop-filter: blur(20px);
+        }
+
+        .modal-content { width: 90%; max-width: 1400px; aspect-ratio: 16/9; background: #000; border: 1px solid var(--glass-border); position: relative; }
+        #close-modal { position: absolute; top: -50px; right: 0; color: white; font-size: 11px; text-transform: uppercase; letter-spacing: 3px; cursor: pointer; font-weight: 900; }
+
+        .luxury-glass { background: rgba(12, 12, 14, 0.6); backdrop-filter: blur(40px); border: 1px solid var(--glass-border); }
+        .scroll-spacer { height: 700vh; }
+
+        .social-link {
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            border: 1px solid rgba(255,255,255,0.05);
+            background: rgba(255,255,255,0.015);
+        }
+        .social-link:hover { background: rgba(255,255,255,0.04); border-color: var(--accent-indigo); transform: translateY(-5px); }
+    </style>
+</head>
+<body>
+
+    <div class="mesh-bg"></div>
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-[3000] p-8 flex justify-between items-center bg-transparent">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-white rounded flex items-center justify-center adobe-black text-black text-xl">R</div>
+            <div class="flex flex-col">
+                <span class="adobe-black uppercase text-sm tracking-tight">Restez Animation</span>
+                <span class="text-[9px] mono text-gray-500 font-bold uppercase tracking-widest">Post-Production // 5+ Years</span>
+            </div>
+        </div>
+        
+        <div class="hidden md:flex gap-10 text-[10px] adobe-black uppercase tracking-wider text-gray-400">
+            <a href="#hero" class="hover:text-white transition-colors">Vision</a>
+            <a href="#portfolio" class="hover:text-white transition-colors">Lab</a>
+            <a href="#fame" class="hover:text-white transition-colors">Hall of Fame</a>
+            <a href="#contact" class="hover:text-white transition-colors">Brief</a>
+        </div>
+
+        <button class="mono text-[10px] font-bold border border-white/20 px-5 py-2 rounded hover:bg-white hover:text-black transition-all">
+            @RESTEZ.ANI
+        </button>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero" class="min-h-screen flex flex-col items-center justify-center pt-24 px-6 relative overflow-hidden">
+        <div class="text-center z-10 max-w-5xl">
+            <h2 class="text-indigo-400 adobe-black uppercase tracking-[1em] text-[10px] mb-10 opacity-90">
+                Crafting Visual Narratives
+            </h2>
+            <h1 class="text-7xl md:text-[9.5rem] adobe-black uppercase leading-[0.8] tracking-tighter mb-12">
+                BEYOND THE <br> <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-white to-rose-400">FRAME.</span>
+            </h1>
+            <p class="mono text-gray-400 text-xs md:text-sm tracking-[0.3em] uppercase max-w-3xl mx-auto leading-relaxed opacity-60">
+                Premium Long Form // Short Form // Visual Architecture
+            </p>
+        </div>
+    </section>
+
+    <!-- Portfolio 3D Timeline -->
+    <section id="portfolio" class="relative">
+        <div class="timeline-viewport">
+            <div class="playhead"></div>
+            <div class="timeline-container" id="timeline">
+                
+                <div class="track">
+                    <span class="track-label adobe-black">Long Form</span>
+                    <div class="clip long-form-clip" style="left: 200px; width: 1200px;" data-video-link="https://drive.google.com/drive/folders/1xdhb0ytFODYadUBotZepxePxiJLUrbac">
+                        <span class="adobe-black text-lg md:text-xl text-white uppercase mb-1">Cinematic Feature A</span>
+                        <span class="mono text-[9px] text-indigo-200 uppercase tracking-widest opacity-60">Full Documentary Edit</span>
+                    </div>
+                </div>
+
+                <div class="track">
+                    <span class="track-label adobe-black">Shorts</span>
+                    <div class="clip shorts-clip" style="left: 100px; width: 600px;" data-video-link="https://drive.google.com/drive/folders/1Wp0mOVdOfye3qmZ5t-8oH229gHgCJCfk">
+                        <span class="adobe-black text-lg md:text-xl text-white uppercase mb-1">Fashion Spot</span>
+                        <span class="mono text-[9px] text-rose-200 uppercase tracking-widest opacity-60">High-Pace Montage</span>
+                    </div>
+                </div>
+
+                <div class="track">
+                    <span class="track-label adobe-black">Extras</span>
+                    <div class="clip extras-clip" style="left: 900px; width: 700px;">
+                        <span class="adobe-black text-lg md:text-xl text-white uppercase mb-1">Visual Lab</span>
+                        <span class="mono text-[9px] text-yellow-200 uppercase tracking-widest opacity-60">Blender Experiments</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        <div class="scroll-spacer"></div>
+    </section>
+
+    <!-- Hall of Fame -->
+    <section id="fame" class="min-h-screen py-32 px-6">
+        <div class="text-center mb-24">
+            <h3 class="text-5xl adobe-black uppercase mb-4 italic">Hall of Fame</h3>
+            <p class="mono text-[10px] text-accent-gold uppercase tracking-[0.5em]">The Viral Archive // Performance Analytics</p>
+        </div>
+
+        <div class="fame-viewport">
+            <div class="fame-grid" id="fame-grid">
+                <div class="fame-card" data-video-link="https://drive.google.com/drive/folders/1Wp0mOVdOfye3qmZ5t-8oH229gHgCJCfk">
+                    <video loop muted playsinline autoplay src="https://www.w3schools.com/html/mov_bbb.mp4"></video>
+                    <div class="fame-content">
+                        <span class="view-count adobe-black">1.2M+ Views</span>
+                        <h4 class="text-lg adobe-black uppercase tracking-tight">The Midnight Edit</h4>
+                        <p class="mono text-[8px] text-gray-400 mt-2 uppercase">Viral TikTok Campaign</p>
+                    </div>
+                </div>
+                <div class="fame-card" data-video-link="https://drive.google.com/drive/folders/1Wp0mOVdOfye3qmZ5t-8oH229gHgCJCfk">
+                    <video loop muted playsinline autoplay src="https://www.w3schools.com/html/movie.mp4"></video>
+                    <div class="fame-content">
+                        <span class="view-count adobe-black">850K Views</span>
+                        <h4 class="text-lg adobe-black uppercase tracking-tight">Cyber Pulse</h4>
+                        <p class="mono text-[8px] text-gray-400 mt-2 uppercase">Global Tech Reveal</p>
+                    </div>
+                </div>
+                <div class="fame-card" data-video-link="https://drive.google.com/drive/folders/1Wp0mOVdOfye3qmZ5t-8oH229gHgCJCfk">
+                    <video loop muted playsinline autoplay src="https://www.w3schools.com/html/mov_bbb.mp4"></video>
+                    <div class="fame-content">
+                        <span class="view-count adobe-black">2.4M+ Views</span>
+                        <h4 class="text-lg adobe-black uppercase tracking-tight">Urban Flow</h4>
+                        <p class="mono text-[8px] text-gray-400 mt-2 uppercase">A-List Music Video</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal -->
+    <div id="video-modal">
+        <div class="modal-content" id="modal-container">
+            <span id="close-modal">Close [X]</span>
+        </div>
+    </div>
+
+    <!-- Contact -->
+    <section id="contact" class="min-h-screen flex items-center justify-center px-6 py-32">
+        <div class="luxury-glass max-w-3xl w-full p-16 rounded-2xl">
+            <div class="mb-12 text-center">
+                <h3 class="text-4xl adobe-black uppercase mb-4 tracking-tighter">Scale Your Vision.</h3>
+                <p class="mono text-[10px] text-gray-500 uppercase tracking-widest">Post-Production Booking Request</p>
+            </div>
+            <form class="space-y-10">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                    <div class="group relative">
+                        <input class="w-full bg-transparent border-b border-white/10 py-4 mono text-sm outline-none focus:border-white transition-all peer" placeholder=" " type="text">
+                        <label class="absolute left-0 top-4 mono text-[10px] uppercase text-gray-500 pointer-events-none transition-all peer-focus:-top-4 peer-focus:text-indigo-400">Project Principal</label>
+                    </div>
+                    <div class="group relative">
+                        <input class="w-full bg-transparent border-b border-white/20 py-4 mono text-sm outline-none focus:border-white transition-all peer" placeholder=" " type="email">
+                        <label class="absolute left-0 top-4 mono text-[10px] uppercase text-gray-500 pointer-events-none transition-all peer-focus:-top-4 peer-focus:text-indigo-400">Electronic Mail</label>
+                    </div>
+                </div>
+                <button class="bg-white text-black px-10 py-4 adobe-black uppercase text-xs hover:bg-indigo-500 hover:text-white transition-all rounded-sm w-full md:w-auto mx-auto block">
+                    Initiate Render
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <footer class="py-24 px-6 border-t border-white/5 relative z-10">
+        <div class="max-w-6xl mx-auto flex flex-col items-center">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl">
+                <a href="#" class="social-link p-6 rounded flex flex-col items-center gap-2">
+                    <span class="mono text-[8px] text-gray-500 uppercase font-bold">Instagram</span>
+                    <span class="adobe-black text-xs uppercase">@restez.ani</span>
+                </a>
+                <a href="#" class="social-link p-6 rounded flex flex-col items-center gap-2">
+                    <span class="mono text-[8px] text-gray-500 uppercase font-bold">X / Twitter</span>
+                    <span class="adobe-black text-xs uppercase">RESTEZ_ANI</span>
+                </a>
+                <a href="#" class="social-link p-6 rounded flex flex-col items-center gap-2">
+                    <span class="mono text-[8px] text-gray-500 uppercase font-bold">Discord</span>
+                    <span class="adobe-black text-xs uppercase">Post-House</span>
+                </a>
+                <a href="#" class="social-link p-6 rounded flex flex-col items-center gap-2">
+                    <span class="mono text-[8px] text-gray-500 uppercase font-bold">Behance</span>
+                    <span class="adobe-black text-xs uppercase">Restez.Ani</span>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Particle System
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let mouse = { x: null, y: null, radius: 150 };
+
+        function initParticles() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            particles = [];
+            const particleCount = 120;
+            for (let i = 0; i < particleCount; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    baseX: Math.random() * canvas.width,
+                    baseY: Math.random() * canvas.height,
+                    density: (Math.random() * 30) + 1,
+                    color: `rgba(255, 255, 255, ${Math.random() * 0.3 + 0.1})`
+                });
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let p of particles) {
+                // Movement
+                p.x += Math.sin(Date.now() * 0.001 + p.density) * 0.2;
+                p.y += Math.cos(Date.now() * 0.001 + p.density) * 0.2;
+
+                // Mouse interaction
+                if (mouse.x !== null) {
+                    let dx = mouse.x - p.x;
+                    let dy = mouse.y - p.y;
+                    let distance = Math.sqrt(dx * dx + dy * dy);
+                    if (distance < mouse.radius) {
+                        const force = (mouse.radius - distance) / mouse.radius;
+                        p.x -= dx * force * 0.05;
+                        p.y -= dy * force * 0.05;
+                    }
+                }
+
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            requestAnimationFrame(animateParticles);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        window.addEventListener('resize', initParticles);
+        initParticles();
+        animateParticles();
+
+        // Previous functionality
+        const timeline = document.getElementById('timeline');
+        const portfolio = document.getElementById('portfolio');
+        const videoModal = document.getElementById('video-modal');
+        const modalContainer = document.getElementById('modal-container');
+        const closeModal = document.getElementById('close-modal');
+        const fameGrid = document.getElementById('fame-grid');
+        const clips = document.querySelectorAll('.clip, .fame-card');
+
+        function formatDriveLink(url) {
+            if (url.includes('drive.google.com')) {
+                const fileId = url.match(/\/file\/d\/([^\/]+)/)?.[1] || url.match(/id=([^\&]+)/)?.[1];
+                if (fileId) return `https://drive.google.com/file/d/${fileId}/preview`;
+            }
+            return url;
+        }
+
+        clips.forEach(clip => {
+            clip.addEventListener('click', () => {
+                const link = clip.getAttribute('data-video-link');
+                if (!link) return;
+                const formattedLink = formatDriveLink(link);
+                modalContainer.querySelectorAll('video, iframe').forEach(m => m.remove());
+                const iframe = document.createElement('iframe');
+                iframe.src = formattedLink;
+                iframe.className = "w-full h-full";
+                iframe.setAttribute('allowfullscreen', '');
+                iframe.setAttribute('frameborder', '0');
+                modalContainer.appendChild(iframe);
+                videoModal.style.display = 'flex';
+            });
+        });
+
+        closeModal.addEventListener('click', () => {
+            videoModal.style.display = 'none';
+            modalContainer.querySelectorAll('video, iframe').forEach(m => m.remove());
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            const rotateX = (e.clientY - window.innerHeight/2) / 60;
+            const rotateY = (e.clientX - window.innerWidth/2) / 60;
+            if (fameGrid) fameGrid.style.transform = `rotateX(${-rotateX}deg) rotateY(${rotateY}deg)`;
+        });
+
+        window.addEventListener('scroll', () => {
+            const scrollY = window.scrollY;
+            const portTop = portfolio.offsetTop;
+            const portHeight = document.querySelector('.scroll-spacer').offsetHeight;
+            if (scrollY >= portTop) {
+                const progress = (scrollY - portTop) / portHeight;
+                const moveX = progress * 10000;
+                const dynamicY = -12 + (progress * 10);
+                timeline.style.transform = `rotateY(${dynamicY}deg) rotateX(8deg) translateX(-${moveX}px)`;
+            }
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('section, footer').forEach(section => {
+            section.style.opacity = '0';
+            section.style.transform = 'translateY(40px)';
+            section.style.transition = 'all 1.2s cubic-bezier(0.16, 1, 0.3, 1)';
+            observer.observe(section);
+        });
+    </script>
+</body>
+</html>
